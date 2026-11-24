@@ -44,6 +44,14 @@ class Test(TestCase):
         results = get_auroc_results("test", np.zeros(5), np.ones(5), False)
         self.assertAlmostEqual(0.0, results["auroc"].values[0], delta=TOL)
 
+    def test_auroc_empty_set_returns_nan(self):
+        # No OoD (e.g. ground-truth-unknown) box above the operating threshold: undefined, not a crash
+        for ind, ood in [(np.ones(5), np.array([])), (np.array([]), np.ones(5))]:
+            with self.assertWarns(UserWarning):
+                table, for_mlflow = get_auroc_results("test", ind, ood, True)
+            self.assertTrue(np.isnan(table["auroc"].values[0]))
+            self.assertTrue(all(np.isnan(for_mlflow[k]) for k in ["auroc", "fpr_95", "aupr"]))
+
     def test_evaluate_postprocessors(self):
         np.random.seed(SEED)
         valid_ind = 0.5 + np.random.randn(TEST_SET_SIZE, LATENT_SPACE_DIM)

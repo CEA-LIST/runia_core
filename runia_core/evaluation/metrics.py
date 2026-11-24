@@ -7,6 +7,7 @@
 #    Fabio Arnez
 #    Daniel Montoya
 
+import warnings
 from typing import Union, Tuple, Dict, List, Optional
 import numpy as np
 import torch
@@ -72,15 +73,24 @@ def get_auroc_results(
         (np.ones(ind_samples_scores.shape[0]), np.zeros(ood_samples_scores.shape[0]))
     ).astype("int32")
 
-    # torchmetrics' binary metrics apply a sigmoid to any score outside [0, 1], which saturates
-    # large-magnitude scores (e.g. Mahalanobis distances) into ties. scikit-learn ranks the raw
-    # scores instead.
-    roc_auc = roc_auc_score(labels, scores)
-    fpr, tpr, roc_thresholds = roc_curve(labels, scores, drop_intermediate=False)
-    fpr_95 = fpr[np.where(tpr >= 0.95)[0][0]]
+    if ind_samples_scores.size == 0 or ood_samples_scores.size == 0:
+        # e.g. no ground-truth-unknown box survives a high operating threshold t*
+        warnings.warn(
+            f"get_auroc_results({detect_exp_name!r}): the "
+            f"{'InD' if ind_samples_scores.size == 0 else 'OoD'} set is empty, so AUROC, FPR@95 "
+            "and AUPR are undefined and returned as NaN"
+        )
+        roc_auc, fpr_95, aupr, fpr, tpr = np.nan, np.nan, np.nan, np.array([]), np.array([])
+    else:
+        # torchmetrics' binary metrics apply a sigmoid to any score outside [0, 1], which
+        # saturates large-magnitude scores (e.g. Mahalanobis distances) into ties. scikit-learn
+        # ranks the raw scores instead.
+        roc_auc = roc_auc_score(labels, scores)
+        fpr, tpr, roc_thresholds = roc_curve(labels, scores, drop_intermediate=False)
+        fpr_95 = fpr[np.where(tpr >= 0.95)[0][0]]
 
-    precision, recall, pr_thresholds = precision_recall_curve(labels, scores)
-    aupr = auc(recall, precision)
+        precision, recall, pr_thresholds = precision_recall_curve(labels, scores)
+        aupr = auc(recall, precision)
 
     results_table = pd.DataFrame.from_dict(
         {detect_exp_name: [float(roc_auc), float(fpr_95), aupr, fpr.tolist(), tpr.tolist()]},
