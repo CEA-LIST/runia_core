@@ -500,18 +500,32 @@ def subset_boxes(
         "train latent_space_means" in ind_dict.keys()
         and ind_dict["train latent_space_means"].shape[0] > ind_train_limit
     ):
-        non_empty_train = defaultdict(int)
-        for im_id in non_empty_predictions_id["train"]:
-            non_empty_train[im_id] += 1
-        avg_obj_per_id_img = int(ind_dict["train latent_space_means"].shape[0] / len(non_empty_train))
-        choice_train = np.random.choice(
-            list(non_empty_train.keys()), size=int(ind_train_limit / avg_obj_per_id_img), replace=False
+        train_image_ids = (
+            non_empty_predictions_id.get("train") if non_empty_predictions_id is not None else None
         )
-        chosen_idx_train = []
-        choice_train = np.delete(choice_train, np.where(choice_train == "default_factory"))
-        for i, idx in enumerate(non_empty_predictions_id["train"]):
-            if idx in choice_train:
-                chosen_idx_train.append(i)
+        if train_image_ids is None:
+            # No image ids: subset individual boxes
+            chosen_idx_train = np.random.choice(
+                ind_dict["train latent_space_means"].shape[0], size=ind_train_limit, replace=False
+            )
+        else:
+            # Subset whole images, keeping all the boxes of each chosen image
+            non_empty_train = defaultdict(int)
+            for im_id in train_image_ids:
+                non_empty_train[im_id] += 1
+            avg_obj_per_id_img = int(
+                ind_dict["train latent_space_means"].shape[0] / len(non_empty_train)
+            )
+            choice_train = np.random.choice(
+                list(non_empty_train.keys()),
+                size=int(ind_train_limit / avg_obj_per_id_img),
+                replace=False,
+            )
+            chosen_idx_train = []
+            choice_train = np.delete(choice_train, np.where(choice_train == "default_factory"))
+            for i, idx in enumerate(train_image_ids):
+                if idx in choice_train:
+                    chosen_idx_train.append(i)
         print(
             f"Subsetting train set to {len(chosen_idx_train)} from {ind_dict['train latent_space_means'].shape[0]} extracted boxes"
         )
@@ -523,10 +537,8 @@ def subset_boxes(
             ind_dict["train logits"] = ind_dict["train logits"][chosen_idx_train, :]
         if "train features" in ind_dict.keys():
             ind_dict["train features"] = ind_dict["train features"][chosen_idx_train, :]
-        if non_empty_predictions_id is not None:
-            non_empty_predictions_id["train"] = [
-                non_empty_predictions_id["train"][i] for i in chosen_idx_train
-            ]
+        if train_image_ids is not None:
+            non_empty_predictions_id["train"] = [train_image_ids[i] for i in chosen_idx_train]
 
     # Subset InD valid to be the same size as the ood length
     if (
