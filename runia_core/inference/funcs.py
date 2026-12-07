@@ -176,12 +176,12 @@ class RouteDICE(torch.nn.Linear):
         # self.contrib = np.random.rand(*self.info[None, :].shape)
         self.thresh = np.percentile(self.contrib, self.p)
         mask = torch.Tensor((self.contrib > self.thresh))
-        self.masked_w = (self.weight.squeeze().cpu() * mask).cuda()
+        self.masked_w = (self.weight.squeeze().cpu() * mask).to(self.weight.device)
 
     def forward(self, x):
         if self.masked_w is None:
             self.calculate_mask_weight()
-        vote = x[:, None, :] * self.masked_w.cuda()
+        vote = x[:, None, :] * self.masked_w.to(x.device)
         if self.bias is not None:
             out = vote.sum(2) + self.bias
         else:
