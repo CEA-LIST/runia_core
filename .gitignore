@@ -8,7 +8,14 @@ dist/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
-.github/
+*ubyte*
+
+# --- Test datasets / coverage output ---
+tests/mnist-data/
+tests/emnist_data_source/
+tools/coverage/html/
+tools/coverage/coverage.xml
+.coverage
 
 #Ignore vscode AI rules
 .github/instructions/codacy.instructions.md
