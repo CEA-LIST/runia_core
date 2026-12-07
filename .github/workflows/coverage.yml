@@ -12,7 +12,8 @@ concurrency:
 
 jobs:
   coverage:
-    runs-on: ubuntu-latest
+    # Pinned: actions/setup-python has no Python 3.9 builds for Ubuntu 26.04 (ubuntu-latest).
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
       contents: write # needed to push the updated badge on main
