@@ -47,23 +47,22 @@ mnist_data = torchvision.datasets.MNIST(
     download=True,
     transform=transforms,
 )
-if not os.path.exists("./tests/emnist_data_source/EMNIST/raw"):
+EMNIST_ROOT = "./tests/emnist_data_source"
+if not os.path.exists(os.path.join(EMNIST_ROOT, "EMNIST", "raw")):
     print("getting emnist raw data from confianceai repository ..")
-    if not os.path.exists("./emnist_data_source/EMNIST"):
-        os.makedirs("./emnist_data_source/EMNIST")
-
+    os.makedirs(os.path.join(EMNIST_ROOT, "EMNIST"), exist_ok=True)
+    emnist_archive = os.path.join(EMNIST_ROOT, "EMNIST", "emnist.tar.gz")
     urllib.request.urlretrieve(
         "https://minio-storage.apps.confianceai-public.irtsysx.fr/ml-models/emnist.tar.gz",
-        "./emnist_data_source/EMNIST/emnist.tar.gz",
+        emnist_archive,
     )
 
-    file = tarfile.open("./tests/emnist_data_source/EMNIST/emnist.tar.gz")
-    file.extractall("./emnist_data_source/EMNIST")
-    file.close()
+    with tarfile.open(emnist_archive) as file:
+        file.extractall(os.path.join(EMNIST_ROOT, "EMNIST"))
     print("emnist raw data have been downloaded")
 
 emnist_data = torchvision.datasets.EMNIST(
-    "./tests/emnist_data_source", split="letters", train=False, download=False, transform=transforms
+    EMNIST_ROOT, split="letters", train=False, download=False, transform=transforms
 )
 # Subset InD dataset
 ind_subset_ds_len = int(len(mnist_data) * TEST_SET_PROPORTION)

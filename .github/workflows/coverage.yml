@@ -1,0 +1,81 @@
+name: Coverage
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: coverage-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write # needed to push the updated badge on main
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          # CPU-only torch wheels: runners have no GPU, and these are much smaller.
+          # They satisfy the torch/torchvision/torchaudio pins in requirements.txt.
+          pip install torch==2.1.0 torchvision==0.16.0 torchaudio==2.1.0 \
+            --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+          pip install .
+          pip install "coverage>=7" "genbadge[coverage]"
+
+      - name: Cache test datasets
+        uses: actions/cache@v4
+        with:
+          path: |
+            tests/mnist-data
+            tests/emnist_data_source
+          key: test-datasets-v1
+
+      - name: Run tests with coverage
+        run: bash run_coverage_tests.sh
+
+      - name: Write coverage summary
+        if: always()
+        run: |
+          if [ -f .coverage ]; then
+            coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: |
+            tools/coverage/html
+            tools/coverage/coverage.xml
+            tools/coverage/coverage-badge.svg
+          if-no-files-found: ignore
+
+      - name: Commit updated coverage badge
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          if git diff --quiet -- tools/coverage/coverage-badge.svg; then
+            echo "Coverage badge unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tools/coverage/coverage-badge.svg
+          git commit -m "Update coverage badge [skip ci]"
+          git push
